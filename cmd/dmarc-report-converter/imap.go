@@ -37,7 +37,7 @@ func fetchIMAPAttachments(cfg *config) error {
 				err = c.StartTLS(nil)
 			}
 		}
-		if err != nil {
+		if err != nil && c != nil {
 			c.Logout()
 		}
 	} else {
