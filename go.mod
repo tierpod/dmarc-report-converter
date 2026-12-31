@@ -1,6 +1,6 @@
 module github.com/tierpod/dmarc-report-converter
 
-go 1.18
+go 1.25.0
 
 require (
 	github.com/emersion/go-imap v1.2.1
@@ -16,5 +16,5 @@ require (
 	github.com/kr/text v0.2.0 // indirect
 	go.uber.org/atomic v1.7.0 // indirect
 	go.uber.org/multierr v1.9.0 // indirect
-	golang.org/x/text v0.14.0 // indirect
+	golang.org/x/text v0.39.0 // indirect
 )
