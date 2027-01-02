@@ -142,7 +142,7 @@ func TestExternalTemplate(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		out := newOutput(&conf)
+		out := newOutput(&conf, "")
 		out.w = &buf
 
 		err = out.template(report)

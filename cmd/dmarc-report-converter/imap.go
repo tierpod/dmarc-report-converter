@@ -13,6 +13,9 @@ import (
 	"github.com/emersion/go-message/mail"
 )
 
+// errNoMessages is returned if the mailbox is empty
+var errNoMessages = errors.New("no messages found in mailbox")
+
 func fetchIMAPAttachments(cfg *config) error {
 	log.Printf("[INFO] imap: connecting to server %v", cfg.Input.IMAP.Server)
 
@@ -74,7 +77,7 @@ func fetchIMAPAttachments(cfg *config) error {
 
 	// get all messages
 	if mbox.Messages == 0 {
-		return fmt.Errorf("no messages found in mailbox")
+		return errNoMessages
 	}
 
 	from := uint32(1)

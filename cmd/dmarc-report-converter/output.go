@@ -14,13 +14,16 @@ import (
 )
 
 type output struct {
-	cfg *config
-	w   io.Writer
+	cfg    *config
+	w      io.Writer
+	period string
+	// file is the output file name, empty for stdout
+	file string
 }
 
-func newOutput(cfg *config) *output {
+func newOutput(cfg *config, period string) *output {
 	w := os.Stdout
-	return &output{w: w, cfg: cfg}
+	return &output{w: w, cfg: cfg, period: period}
 }
 
 func (o *output) do(d dmarc.Report) error {
@@ -30,7 +33,11 @@ func (o *output) do(d dmarc.Report) error {
 	if !o.cfg.Output.isStdout() {
 		// generate output filename from config filename template
 		var buf bytes.Buffer
-		err := o.cfg.Output.fileTemplate.Execute(&buf, d)
+		data := struct {
+			dmarc.Report
+			Period string
+		}{d, o.period}
+		err := o.cfg.Output.fileTemplate.Execute(&buf, data)
 		if err != nil {
 			return err
 		}
@@ -48,6 +55,7 @@ func (o *output) do(d dmarc.Report) error {
 			return err
 		}
 		o.w = f
+		o.file = file
 		defer f.Close()
 	}
 

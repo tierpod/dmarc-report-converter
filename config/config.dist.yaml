@@ -18,6 +18,14 @@ output:
   # should be: string, golang template string or "stdout"
   file: "/tmp/html/{{ .ID }}.html"
   # file: "/tmp/html/{{ .ReportMetadata.Email }}/{{ .PolicyPublished.Domain }}!{{.ReportMetadata.DateRange.Begin}}!{{ .ReportMetadata.ReportID }}.html"
+  # organization name, email and begin date (UTC) of the report, for merge_reports: yes
+  # file: '/tmp/html/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
+  # the same for several periods, see "periods" below
+  # file: '/tmp/html/{{ .Period }}/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
+
+  # delete outdated output files after conversion? All files from this directory with the same extension
+  # as "file", which were not written by the current run, will be deleted.
+  # clean_dir: "/tmp/html/{{ .Period }}"
 
   # output format
   # should be: txt, json, html_static, html, external_template
@@ -40,6 +48,16 @@ merge_reports: yes
 
 # Go template string used to generate a key to merge reports.
 #merge_key: "{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .PolicyPublished.Domain }}"
+
+# generate reports for several periods from the same input directory. "days" selects reports
+# which ended within this number of days, all reports are used if it is not set. {{ .Period }} must be used in
+# output file. See "Reports for several periods" in README.
+#periods:
+#  - name: "today"
+#    days: 1
+#  - name: "7days"
+#    days: 7
+#  - name: "alltime"
 
 log_debug: no
 log_datetime: no

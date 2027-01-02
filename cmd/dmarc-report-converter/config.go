@@ -10,14 +10,15 @@ import (
 )
 
 type config struct {
-	Input        Input  `yaml:"input"`
-	Output       Output `yaml:"output"`
-	LookupAddr   bool   `yaml:"lookup_addr"`
-	LookupLimit  int    `yaml:"lookup_limit"`
-	MergeReports bool   `yaml:"merge_reports"`
-	MergeKey     string `yaml:"merge_key"`
-	LogDebug     bool   `yaml:"log_debug"`
-	LogDatetime  bool   `yaml:"log_datetime"`
+	Input        Input    `yaml:"input"`
+	Output       Output   `yaml:"output"`
+	Periods      []Period `yaml:"periods"`
+	LookupAddr   bool     `yaml:"lookup_addr"`
+	LookupLimit  int      `yaml:"lookup_limit"`
+	MergeReports bool     `yaml:"merge_reports"`
+	MergeKey     string   `yaml:"merge_key"`
+	LogDebug     bool     `yaml:"log_debug"`
+	LogDatetime  bool     `yaml:"log_datetime"`
 }
 
 // Input is the input section of config
@@ -47,6 +48,8 @@ func (i IMAP) IsConfigured() bool {
 type Output struct {
 	File             string `yaml:"file"`
 	fileTemplate     *template.Template
+	CleanDir         string `yaml:"clean_dir"`
+	cleanDirTemplate *template.Template
 	Format           string `yaml:"format"`
 	Template         string
 	template         *template.Template
@@ -96,6 +99,10 @@ func loadConfig(path string) (*config, error) {
 		c.MergeKey = `{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .PolicyPublished.Domain }}`
 	}
 
+	if err := validatePeriods(&c); err != nil {
+		return nil, err
+	}
+
 	// Determine which template is used based upon Output.Format.
 	t := txtTmpl
 	switch c.Output.Format {
@@ -129,6 +136,7 @@ func loadConfig(path string) (*config, error) {
 		// load and parse output filename template
 		ft := template.Must(template.New("filename").Funcs(tmplFuncs).Parse(c.Output.File))
 		c.Output.fileTemplate = ft
+		c.Output.cleanDirTemplate = template.Must(template.New("clean_dir").Funcs(tmplFuncs).Parse(c.Output.CleanDir))
 	}
 
 	c.Output.mergeKeyTemplate = template.Must(template.New("merge_key").Funcs(tmplFuncs).Parse(c.MergeKey))

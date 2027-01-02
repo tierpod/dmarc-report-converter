@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/tierpod/dmarc-report-converter/pkg/dmarc"
 )
@@ -35,14 +38,11 @@ func (c *filesConverter) ConvertWrite() error {
 
 	c.convert()
 
-	if c.cfg.MergeReports {
-		err = c.merge()
-		if err != nil {
-			return err
-		}
+	if len(c.cfg.Periods) > 0 {
+		return c.writePeriods(time.Now())
 	}
 
-	err = c.write()
+	err = c.mergeWrite(c.reports, "")
 	if err != nil {
 		return err
 	}
@@ -140,14 +140,49 @@ func (c *filesConverter) convert() {
 	c.reports = reports
 }
 
-func (c *filesConverter) merge() error {
-	reports, err := groupMergeReports(c.reports, c.cfg.Output.mergeKeyTemplate)
+// writePeriods writes reports for each of configured periods.
+func (c *filesConverter) writePeriods(now time.Time) error {
+	if len(c.reports) == 0 {
+		return fmt.Errorf("no reports found in %v", c.cfg.Input.Dir)
+	}
+
+	for _, p := range c.cfg.Periods {
+		reports := selectReports(c.reports, p, now)
+		log.Printf("[INFO] periods: %v report(s) for '%v'", len(reports), p.Name)
+		if err := c.mergeWrite(reports, p.Name); err != nil {
+			return fmt.Errorf("period '%v': %w", p.Name, err)
+		}
+	}
+
+	return nil
+}
+
+// mergeWrite merges reports if needed, writes them and deletes outdated output files.
+func (c *filesConverter) mergeWrite(reports []dmarc.Report, period string) error {
+	// an empty period is not an error
+	if c.cfg.MergeReports && (period == "" || len(reports) > 0) {
+		var err error
+		reports, err = groupMergeReports(reports, c.cfg.Output.mergeKeyTemplate)
+		if err != nil {
+			return err
+		}
+	}
+
+	files, err := c.write(reports, period)
 	if err != nil {
 		return err
 	}
 
-	c.reports = reports
-	return nil
+	if c.cfg.Output.CleanDir == "" {
+		return nil
+	}
+
+	var buf bytes.Buffer
+	err = c.cfg.Output.cleanDirTemplate.Execute(&buf, struct{ Period string }{period})
+	if err != nil {
+		return err
+	}
+	return cleanDir(buf.String(), filepath.Ext(c.cfg.Output.File), files)
 }
 
 func (c *filesConverter) delete() {
@@ -161,13 +196,18 @@ func (c *filesConverter) delete() {
 	}
 }
 
-func (c *filesConverter) write() error {
-	for _, report := range c.reports {
-		o := newOutput(c.cfg)
+// write writes reports and returns names of the written files.
+func (c *filesConverter) write(reports []dmarc.Report, period string) ([]string, error) {
+	var files []string
+	for _, report := range reports {
+		o := newOutput(c.cfg, period)
 		err := o.do(report)
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if o.file != "" {
+			files = append(files, o.file)
 		}
 	}
-	return nil
+	return files, nil
 }
