@@ -19,6 +19,10 @@ output:
   file: "/tmp/html/{{ .ID }}.html"
   # file: "/tmp/html/{{ .ReportMetadata.Email }}/{{ .PolicyPublished.Domain }}!{{.ReportMetadata.DateRange.Begin}}!{{ .ReportMetadata.ReportID }}.html"
 
+  # delete outdated output files after conversion? All files from this directory with the same extension
+  # as "file", which were not written by the current run, will be deleted.
+  # clean_dir: "/tmp/html/{{ .Period }}"
+
   # output format
   # should be: txt, json, html_static, html, external_template
   format: "html_static"
@@ -40,6 +44,16 @@ merge_reports: yes
 
 # Go template string used to generate a key to merge reports.
 #merge_key: "{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .PolicyPublished.Domain }}"
+
+# generate reports for several periods from the same input directory. "days" selects files received
+# within this number of days, all files are used if it is not set. {{ .Period }} must be used in
+# output file. See "Reports for several periods" in README.
+#periods:
+#  - name: "today"
+#    days: 1
+#  - name: "7days"
+#    days: 7
+#  - name: "alltime"
 
 log_debug: no
 log_datetime: no

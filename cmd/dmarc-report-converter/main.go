@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -44,16 +45,29 @@ func main() {
 		log.Printf("[INFO] performs a reverse lookups, this may take some time")
 	}
 
+	var fetchErr error
 	if cfg.Input.IMAP.IsConfigured() {
-		err = fetchIMAPAttachments(cfg)
-		if err != nil {
-			log.Fatalf("[ERROR] fetchIMAPAttachments: %v", err)
+		fetchErr = fetchIMAPAttachments(cfg)
+		if fetchErr != nil && len(cfg.Periods) == 0 {
+			log.Fatalf("[ERROR] fetchIMAPAttachments: %v", fetchErr)
+		}
+		// Periods change with time even if there is nothing new, so reports have to be generated
+		// from the files received earlier.
+		if errors.Is(fetchErr, errNoMessages) {
+			log.Printf("[INFO] imap: %v", fetchErr)
+			fetchErr = nil
+		} else if fetchErr != nil {
+			log.Printf("[ERROR] fetchIMAPAttachments: %v, continue with existing files", fetchErr)
 		}
 	}
 
 	err = converter.ConvertWrite()
 	if err != nil {
 		log.Fatalf("[ERROR] processFiles: %v", err)
+	}
+
+	if fetchErr != nil {
+		os.Exit(1)
 	}
 }
 

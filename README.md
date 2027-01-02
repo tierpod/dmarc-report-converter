@@ -108,6 +108,14 @@ Copy config/config.dist.yaml to config.yaml and change parameters:
   reports.  Only used when `merge_reports` is enabled.
   Default is `{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .PolicyPublished.Domain }}`.
 
+* **periods** *(optional section)*: list of periods to generate reports for, see
+  [Reports for several periods](#reports-for-several-periods)
+
+  * **name** (str): period name, can be used as `{{ .Period }}` in **output -> file** and
+    **output -> clean_dir**
+
+  * **days** (int): use only files received within this number of days. If not set, use all files
+
 * **log_debug** (bool): print debug log messages?
 
 * **log_datetime** (bool): add datetime to log messages?
@@ -134,7 +142,12 @@ Copy config/config.dist.yaml to config.yaml and change parameters:
 
 * **file** (str): output file, should be string or golang template. If value is empty string *""* or
   *"stdout"*, print result to stdout. Inside golang template any field from *dmarc.Report* struct
-  can be used, or shortcuts *.ID*, *.TodayID*
+  can be used, or shortcuts *.ID*, *.TodayID*, *.Period*
+
+* **clean_dir** (str, *optional*): directory to delete outdated output files from, should be string or
+  golang template with *.Period*. After conversion, all files from this directory and its
+  subdirectories are deleted, if they have the same extension as **output -> file** and were not
+  written by the current run
 
 * **format** (str): output format (txt, json, html_static, html, external_template)
 
@@ -186,6 +199,57 @@ reports:
 
 * Use **{{ .TodayID }}** shortcut in **output -> file**, if you want to create output file with
   current date in filename (instead of begin report date).
+
+Reports for several periods
+---------------------------
+
+If you want to keep all received reports in one directory and generate daily, weekly, monthly, etc
+reports from it, add **periods** section:
+
+```yaml
+input:
+  dir: "/opt/dmarc-report-converter/data/"
+  delete: no
+  imap:
+    server: "imap.example.com:993"
+    username: "dmarc@example.com"
+    password: "password"
+    mailbox: "inbox"
+    delete: yes
+
+output:
+  file: "/var/www/html/dmarc/{{ .Period }}/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.Email }}!{{ .ReportMetadata.ReportID }}.html"
+  clean_dir: "/var/www/html/dmarc/{{ .Period }}"
+  format: "html"
+  assets_path: "/dmarc-assets"
+
+lookup_addr: yes
+merge_reports: yes
+
+periods:
+  - name: "today"
+    days: 1
+  - name: "7days"
+    days: 7
+  - name: "30days"
+    days: 30
+  - name: "365days"
+    days: 365
+  - name: "alltime"
+```
+
+and execute dmarc-report-converter every day. Every input file is read only once, even if it is used
+for several periods.
+
+* A period is selected by modification time of the input file, which is the time when the file was
+  fetched from the IMAP server. Keep it if you copy files (`cp -p`). Set **input -> imap -> delete:
+  yes**, otherwise all reports will be fetched again and look like new ones. For the same reason,
+  don't keep *.eml* files in **input -> dir**
+
+* **input -> delete** must be *no*, because input files are needed for the next run
+
+* If nothing was fetched from the IMAP server, or it is not available, reports are generated from the
+  existing files. In the second case exit code is 1
 
 Building from sources
 ---------------------
