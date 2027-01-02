@@ -5,18 +5,15 @@ github.com/emersion/go-imap/client
 github.com/emersion/go-imap/commands
 github.com/emersion/go-imap/responses
 github.com/emersion/go-imap/utf7
-# github.com/emersion/go-message v0.18.0
+# github.com/emersion/go-message v0.18.2
 ## explicit; go 1.14
 github.com/emersion/go-message
 github.com/emersion/go-message/charset
 github.com/emersion/go-message/mail
 github.com/emersion/go-message/textproto
-# github.com/emersion/go-sasl v0.0.0-20231106173351-e73c9f7bad43
+# github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
 ## explicit; go 1.12
 github.com/emersion/go-sasl
-# github.com/emersion/go-textwrapper v0.0.0-20200911093747-65d896831594
-## explicit
-github.com/emersion/go-textwrapper
 # github.com/hashicorp/logutils v1.0.0
 ## explicit
 github.com/hashicorp/logutils
