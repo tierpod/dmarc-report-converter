@@ -45,8 +45,8 @@ merge_reports: yes
 # Go template string used to generate a key to merge reports.
 #merge_key: "{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .PolicyPublished.Domain }}"
 
-# generate reports for several periods from the same input directory. "days" selects files received
-# within this number of days, all files are used if it is not set. {{ .Period }} must be used in
+# generate reports for several periods from the same input directory. "days" selects reports
+# which ended within this number of days, all reports are used if it is not set. {{ .Period }} must be used in
 # output file. See "Reports for several periods" in README.
 #periods:
 #  - name: "today"

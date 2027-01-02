@@ -17,8 +17,6 @@ type filesConverter struct {
 	files        []string
 	filesSuccess []string
 	reports      []dmarc.Report
-	// received contains modification time of the source file for each item of reports
-	received []time.Time
 }
 
 func newFilesConverter(cfg *config) (*filesConverter, error) {
@@ -118,18 +116,10 @@ func (c *filesConverter) find() error {
 func (c *filesConverter) convert() {
 	var reports []dmarc.Report
 	var filesSuccess []string
-	var received []time.Time
 
 	for _, f := range c.files {
 		file, err := os.Open(f)
 		if err != nil {
-			log.Printf("[ERROR] files: %v, skip", err)
-			continue
-		}
-
-		info, err := file.Stat()
-		if err != nil {
-			file.Close()
 			log.Printf("[ERROR] files: %v, skip", err)
 			continue
 		}
@@ -144,12 +134,10 @@ func (c *filesConverter) convert() {
 
 		filesSuccess = append(filesSuccess, f)
 		reports = append(reports, report)
-		received = append(received, info.ModTime())
 	}
 
 	c.filesSuccess = filesSuccess
 	c.reports = reports
-	c.received = received
 }
 
 // writePeriods writes reports for each of configured periods.
@@ -159,7 +147,7 @@ func (c *filesConverter) writePeriods(now time.Time) error {
 	}
 
 	for _, p := range c.cfg.Periods {
-		reports := selectReports(c.reports, c.received, p, now)
+		reports := selectReports(c.reports, p, now)
 		log.Printf("[INFO] periods: %v report(s) for '%v'", len(reports), p.Name)
 		if err := c.mergeWrite(reports, p.Name); err != nil {
 			return fmt.Errorf("period '%v': %w", p.Name, err)

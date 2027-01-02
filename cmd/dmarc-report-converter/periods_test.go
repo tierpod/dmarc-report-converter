@@ -40,20 +40,17 @@ func writeFile(t *testing.T, path, data string) {
 	}
 }
 
-// writeReport creates an input file with one record, received age ago.
+// writeReport creates an input file with one record, its one-day date range ended age ago.
 func writeReport(t *testing.T, root, id, domain string, count int, age time.Duration) {
 	t.Helper()
-	path := filepath.Join(root, "in", id+".xml")
-	writeFile(t, path, fmt.Sprintf(`<?xml version="1.0"?>
+	end := time.Now().Add(-age)
+	writeFile(t, filepath.Join(root, "in", id+".xml"), fmt.Sprintf(`<?xml version="1.0"?>
 <feedback>
-  <report_metadata><org_name>org</org_name><email>a@org.test</email><report_id>%s</report_id></report_metadata>
+  <report_metadata><org_name>org</org_name><email>a@org.test</email><report_id>%s</report_id>
+    <date_range><begin>%d</begin><end>%d</end></date_range></report_metadata>
   <policy_published><domain>%s</domain></policy_published>
   <record><row><source_ip>192.0.2.1</source_ip><count>%d</count></row></record>
-</feedback>`, id, domain, count))
-	mtime := time.Now().Add(-age)
-	if err := os.Chtimes(path, mtime, mtime); err != nil {
-		t.Fatal(err)
-	}
+</feedback>`, id, end.Add(-day).Unix(), end.Unix(), domain, count))
 }
 
 // readOutput returns content of all files from the output directory.

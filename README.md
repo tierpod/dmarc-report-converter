@@ -114,7 +114,8 @@ Copy config/config.dist.yaml to config.yaml and change parameters:
   * **name** (str): period name, can be used as `{{ .Period }}` in **output -> file** and
     **output -> clean_dir**
 
-  * **days** (int): use only files received within this number of days. If not set, use all files
+  * **days** (int): use only reports which ended within this number of days. If not set, use all
+    reports
 
 * **log_debug** (bool): print debug log messages?
 
@@ -241,10 +242,11 @@ periods:
 and execute dmarc-report-converter every day. Every input file is read only once, even if it is used
 for several periods.
 
-* A period is selected by modification time of the input file, which is the time when the file was
-  fetched from the IMAP server. Keep it if you copy files (`cp -p`). Set **input -> imap -> delete:
-  yes**, otherwise all reports will be fetched again and look like new ones. For the same reason,
-  don't keep *.eml* files in **input -> dir**
+* A period is selected by the end of the report date range. Most providers send a report after the end
+  of the day (UTC) it covers, so `days: 1` is usually the previous UTC day. Reports which arrive
+  later than one day after their end are not included in `days: 1`, but are included in longer
+  periods. Don't run dmarc-report-converter right after midnight UTC, because most reports for the
+  previous day are not received yet
 
 * **input -> delete** must be *no*, because input files are needed for the next run
 

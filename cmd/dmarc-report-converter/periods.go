@@ -17,13 +17,14 @@ import (
 // files from the same input directory.
 type Period struct {
 	Name string `yaml:"name"`
-	// Days limits the period to the files received within this number of days. Zero means no limit.
+	// Days limits the period to the reports which ended within this number of days. Zero means no
+	// limit.
 	Days int `yaml:"days"`
 }
 
-// contains returns true if a file received at the given time belongs to the period.
-func (p Period) contains(received, now time.Time) bool {
-	return p.Days == 0 || now.Sub(received) < time.Duration(p.Days)*24*time.Hour
+// contains returns true if a report with the given end of date range belongs to the period.
+func (p Period) contains(end, now time.Time) bool {
+	return p.Days == 0 || now.Sub(end) < time.Duration(p.Days)*24*time.Hour
 }
 
 var fileExtRegexp = regexp.MustCompile(`^\.[A-Za-z0-9]+$`)
@@ -74,10 +75,10 @@ func validatePeriods(c *config) error {
 
 // selectReports returns copies of the reports which belong to the period. Merging modifies records
 // in place, so periods must not share them.
-func selectReports(reports []dmarc.Report, received []time.Time, p Period, now time.Time) []dmarc.Report {
+func selectReports(reports []dmarc.Report, p Period, now time.Time) []dmarc.Report {
 	var result []dmarc.Report
-	for i, r := range reports {
-		if p.contains(received[i], now) {
+	for _, r := range reports {
+		if p.contains(r.ReportMetadata.DateRange.End.Time, now) {
 			r.Records = append([]dmarc.Record(nil), r.Records...)
 			result = append(result, r)
 		}
