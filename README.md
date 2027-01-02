@@ -83,6 +83,76 @@ Installation
 
     and go to the http://your-web-server/dmarc
 
+5. To convert reports every day, [configure systemd timer](#running-daily-with-systemd) or add a
+   daily crontab job:
+
+   ```bash
+   sudo cp install/dmarc-report-converter.sh /etc/cron.daily/dmarc-report-converter
+   ```
+
+### Running daily with systemd
+
+Installation archive contains systemd service and timer files inside **install** directory. The
+service executes `/opt/dmarc-report-converter/dmarc-report-converter -config ./config.yaml`, the
+timer starts it every day.
+
+1. Copy files:
+
+   ```bash
+   cd /opt/dmarc-report-converter/
+   sudo cp install/dmarc-report-converter.service install/dmarc-report-converter.timer /etc/systemd/system/
+   ```
+
+2. The service runs as user and group *nginx*. If you want to use another user (for example,
+   *www-data* on debian/ubuntu) or installation directory, change **User**, **Group**,
+   **WorkingDirectory** and **ExecStart**:
+
+   ```bash
+   sudo nano /etc/systemd/system/dmarc-report-converter.service
+   ```
+
+3. This user must be able to read config.yaml, and to write to **input -> dir** and to the directory
+   from **output -> file**. Example for user *nginx*, replace directories with yours:
+
+   ```bash
+   sudo chown nginx:nginx config.yaml
+   sudo chmod 0600 config.yaml
+   sudo mkdir -p /opt/dmarc-report-converter/data /var/www/html/dmarc
+   sudo chown -R nginx:nginx /opt/dmarc-report-converter/data /var/www/html/dmarc
+   ```
+
+4. Run the service once and check the log:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl start dmarc-report-converter.service
+   sudo journalctl -u dmarc-report-converter.service
+   ```
+
+5. Enable the timer. Don't enable the service itself, otherwise it will be also executed on every
+   boot:
+
+   ```bash
+   sudo systemctl enable --now dmarc-report-converter.timer
+   systemctl list-timers dmarc-report-converter.timer
+   ```
+
+The timer starts the service at midnight, local time. If you use
+[periods](#reports-for-several-periods), choose a time at least several hours after midnight UTC. To
+change the time, execute:
+
+```bash
+sudo systemctl edit dmarc-report-converter.timer
+```
+
+and add (an empty value removes the default time):
+
+```ini
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 08:30:00 UTC
+```
+
 ### docker compose
 
 There is a Docker Compose wrapper created by @nielsbom (thanks!):
@@ -143,7 +213,29 @@ Copy config/config.dist.yaml to config.yaml and change parameters:
 
 * **file** (str): output file, should be string or golang template. If value is empty string *""* or
   *"stdout"*, print result to stdout. Inside golang template any field from *dmarc.Report* struct
-  can be used, or shortcuts *.ID*, *.TodayID*, *.Period*
+  can be used, or shortcuts *.ID*, *.TodayID*, *.Period*. Useful fields:
+
+  * `{{ .PolicyPublished.Domain }}`: your domain, which the report is about
+
+  * `{{ .ReportMetadata.OrgName }}`: name of the organization which sent the report. Some
+    organizations send reports for different services from the same email, so it's better to use both
+    of them
+
+  * `{{ .ReportMetadata.Email }}`: email of the organization
+
+  * `{{ .ReportMetadata.ReportID }}`: report identifier
+
+  * `{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}`: begin date of the report (UTC),
+    the argument is the golang time format. Enclose the whole value in single quotes, because the
+    format contains double quotes
+
+  If **merge_reports** is enabled with the default **merge_key**, there is only one report for each
+  combination of domain, organization name and email, so report identifier is not needed:
+
+  ```yaml
+  output:
+    file: '/var/www/html/dmarc/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
+  ```
 
 * **clean_dir** (str, *optional*): directory to delete outdated output files from, should be string or
   golang template with *.Period*. After conversion, all files from this directory and its
@@ -176,11 +268,8 @@ If you want to convert reports daily:
 
 * Set **merge_reports: no** (do not merge any reports, use as-is)
 
-* Execute dmarc-report-converter every day (add daily crontab job or systemd timer):
-
-  ```bash
-  sudo cp install/dmarc-report-converter.sh /etc/cron.daily/
-  ```
+* Execute dmarc-report-converter every day (add daily crontab job or
+  [systemd timer](#running-daily-with-systemd))
 
 * Use **{{ .ID }}** or **{{ .TodayID }}** shortcut in **output -> file**
 
@@ -219,7 +308,7 @@ input:
     delete: yes
 
 output:
-  file: "/var/www/html/dmarc/{{ .Period }}/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.Email }}!{{ .ReportMetadata.ReportID }}.html"
+  file: '/var/www/html/dmarc/{{ .Period }}/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
   clean_dir: "/var/www/html/dmarc/{{ .Period }}"
   format: "html"
   assets_path: "/dmarc-assets"
@@ -239,7 +328,8 @@ periods:
   - name: "alltime"
 ```
 
-and execute dmarc-report-converter every day. Every input file is read only once, even if it is used
+and execute dmarc-report-converter every day, for example with
+[systemd timer](#running-daily-with-systemd). Every input file is read only once, even if it is used
 for several periods.
 
 * A period is selected by the end of the report date range. Most providers send a report after the end

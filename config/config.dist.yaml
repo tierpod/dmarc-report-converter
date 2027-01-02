@@ -18,6 +18,10 @@ output:
   # should be: string, golang template string or "stdout"
   file: "/tmp/html/{{ .ID }}.html"
   # file: "/tmp/html/{{ .ReportMetadata.Email }}/{{ .PolicyPublished.Domain }}!{{.ReportMetadata.DateRange.Begin}}!{{ .ReportMetadata.ReportID }}.html"
+  # organization name, email and begin date (UTC) of the report, for merge_reports: yes
+  # file: '/tmp/html/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
+  # the same for several periods, see "periods" below
+  # file: '/tmp/html/{{ .Period }}/{{ .PolicyPublished.Domain }}/{{ .ReportMetadata.OrgName }}!{{ .ReportMetadata.Email }}!{{ .ReportMetadata.DateRange.Begin.UTC.Format "2006-01-02" }}.html'
 
   # delete outdated output files after conversion? All files from this directory with the same extension
   # as "file", which were not written by the current run, will be deleted.
